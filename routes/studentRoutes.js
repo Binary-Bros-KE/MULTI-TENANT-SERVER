@@ -329,6 +329,7 @@ router.get('/dashboard/stats', async (req, res) => {
 
     const totalApplications = await Application.countDocuments();
     const pendingApps = await Application.countDocuments({ status: 'pending' });
+    const acknowledgedApps = await Application.countDocuments({ status: 'acknowledged' });
     const acceptedApps = await Application.countDocuments({ status: 'accepted' });
     const rejectedApps = await Application.countDocuments({ status: 'rejected' });
 
@@ -389,6 +390,7 @@ router.get('/dashboard/stats', async (req, res) => {
         applications: {
           total: totalApplications,
           pending: pendingApps,
+          acknowledged: acknowledgedApps,
           accepted: acceptedApps,
           rejected: rejectedApps
         },

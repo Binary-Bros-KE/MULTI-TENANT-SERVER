@@ -8,7 +8,7 @@ const multer = require('multer');
 const bcrypt = require('bcrypt');
 const asyncHandler = require('express-async-handler');
 const { uploadBufferToCloudinary } = require('../utils/cloudinaryTenant');
-const { transporter, generateApplicationConfirmationTemplate, generateStatusChangeTemplate, generateStudentWelcomeTemplate, generateAdminApplicationNotificationTemplate } = require('../config/emailConfig');
+const { transporter, generateApplicationConfirmationTemplate, generateStatusChangeTemplate, generateApplicationAcknowledgementTemplate, generateStudentWelcomeTemplate, generateAdminApplicationNotificationTemplate } = require('../config/emailConfig');
 
 // Multer in-memory storage for file uploads
 const storage = multer.memoryStorage();
@@ -309,6 +309,52 @@ router.post('/:applicationNumber/change-status', asyncHandler(async (req, res) =
     res.status(200).json({ status: 'success', message: 'Application status updated and email sent (if possible)', data: application });
 }));
 
+
+/**
+ * POST /api/applications/:applicationNumber/acknowledge
+ * Acknowledge receipt of an application and email the applicant next steps (e.g. deposit to pay before admission).
+ * Can be repeated on an acknowledged application to resend/update the next steps.
+ */
+router.post('/:applicationNumber/acknowledge', asyncHandler(async (req, res) => {
+    const { applicationNumber } = req.params;
+    const { message, amountDue, payBy, adminName } = req.body;
+
+    if (!message || !message.trim()) {
+        return res.status(400).json({ status: 'error', message: 'A message to the applicant is required' });
+    }
+
+    const application = await Application.findOne({ applicationNumber });
+    if (!application) return res.status(404).json({ status: 'error', message: 'Application not found' });
+
+    if (!['pending', 'acknowledged'].includes(application.status)) {
+        return res.status(400).json({ status: 'error', message: `Cannot acknowledge an application that is ${application.status}` });
+    }
+
+    // Send the email first so the status only changes if the applicant was actually notified
+    try {
+        const html = generateApplicationAcknowledgementTemplate(
+            `${application.firstName} ${application.lastName}`,
+            application.applicationNumber,
+            application.course,
+            message.trim(),
+            amountDue,
+            payBy
+        );
+        await transporter.sendMail({ from: process.env.ZOEZI_EMAIL, to: application.email, subject: `Application Being Processed - ${application.applicationNumber}`, html });
+    } catch (err) {
+        console.error('Failed to send acknowledgement email:', err);
+        return res.status(502).json({ status: 'error', message: 'Could not send the email to the applicant. Application was not updated.' });
+    }
+
+    const fromStatus = application.status;
+    application.adminNotes.push({ note: message.trim(), admin: adminName || 'Admin', fromStatus, toStatus: 'acknowledged' });
+    application.status = 'acknowledged';
+    application.acknowledgedAt = new Date();
+    application.updatedAt = new Date();
+    await application.save();
+
+    res.status(200).json({ status: 'success', message: 'Application acknowledged and applicant notified', data: application });
+}));
 
 /**
  * POST /api/applications/:applicationNumber/accept

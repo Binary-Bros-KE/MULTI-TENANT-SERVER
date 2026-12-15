@@ -313,6 +313,79 @@ const generateStatusChangeTemplate = (applicantName, applicationNumber, newStatu
     `;
 };
 
+const escapeHtml = (value) => String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Acknowledgement template (application received and being processed, with next steps from admin)
+const generateApplicationAcknowledgementTemplate = (applicantName, applicationNumber, course, message, amountDue, payBy) => {
+    const messageHtml = escapeHtml(message).replace(/\r?\n/g, '<br>');
+    const amountNum = parseFloat(amountDue) || 0;
+    const payByText = payBy
+        ? new Date(payBy).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+        : '';
+
+    return `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Application Being Processed - Nairobi Zoezi School</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f5f5f5; font-family: 'Inter', Arial, sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; background: #ffffff;">
+        <div style="background: linear-gradient(135deg, #3d3531 0%, #2b2520 100%); background-color: #2b2520; padding: 40px 30px; text-align: center; border-radius: 0 0 20px 20px;">
+            <div style="color: #ffffff; font-size: 32px; font-weight: 700; margin-bottom: 10px; letter-spacing: 1px;">NAIROBI ZOEZI SCHOOL</div>
+            <div style="color: rgba(255, 255, 255, 0.9); font-size: 16px;">Excellence in Sports &amp; Fitness Education</div>
+        </div>
+
+        <div style="padding: 40px 30px;">
+            <h1 style="color: #2c3e50; font-size: 24px; font-weight: 600; margin: 0 0 20px;">Your Application Is Being Processed 📋</h1>
+
+            <p style="color: #666; font-size: 16px; margin: 0 0 20px;">Dear <strong>${escapeHtml(applicantName)}</strong>,</p>
+
+            <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; border-left: 4px solid #3d3531; margin: 0 0 30px;">
+                <p style="margin: 0 0 8px; color: #2c3e50;"><strong>Reference Number:</strong> ${escapeHtml(applicationNumber)}</p>
+                ${course ? `<p style="margin: 0 0 8px; color: #2c3e50;"><strong>Course:</strong> ${escapeHtml(course)}</p>` : ''}
+                <p style="margin: 0; color: #2c3e50;"><strong>Status:</strong> Received &amp; Being Processed</p>
+            </div>
+
+            <div style="background: #ecf0f1; padding: 20px; border-radius: 10px; margin: 0 0 30px;">
+                <h3 style="color: #2c3e50; margin: 0 0 15px; font-size: 18px;">📌 Next Steps</h3>
+                <p style="color: #444; font-size: 15px; margin: 0; line-height: 1.8;">${messageHtml}</p>
+            </div>
+
+            ${amountNum > 0 || payByText ? `
+            <div style="background: #fff8e6; border: 2px solid #d4a644; border-radius: 10px; padding: 20px; margin: 0 0 30px; text-align: center;">
+                ${amountNum > 0 ? `<p style="margin: 0 0 6px; color: #2b2520; font-size: 14px;">Amount to Pay</p>
+                <p style="margin: 0 0 10px; color: #2b2520; font-size: 26px; font-weight: 700;">KES ${amountNum.toLocaleString()}</p>` : ''}
+                ${payByText ? `<p style="margin: 0; color: #2b2520; font-size: 15px;"><strong>Please pay by:</strong> ${payByText}</p>` : ''}
+            </div>` : ''}
+
+            <p style="color: #666; font-size: 14px; margin: 0 0 30px; text-align: center;">
+                Please quote your reference number <strong>${escapeHtml(applicationNumber)}</strong> in all communication and payments.
+            </p>
+
+            <p style="color: #666; font-size: 16px; margin: 0; text-align: center;">
+                Best Regards,<br>
+                <strong>Nairobi Zoezi School Admissions Team</strong>
+            </p>
+        </div>
+
+        <div style="text-align: center; padding: 30px; background: #1a1a1a; border-radius: 20px 20px 0 0;">
+            <p style="font-size: 14px; color: rgba(255, 255, 255, 0.7); margin: 0 0 10px;">NAIROBI ZOEZI SCHOOL</p>
+            <p style="font-size: 14px; color: rgba(255, 255, 255, 0.7); margin: 0;">Contact us: admissions@nairobi-zoezi.com | +254 746 139 413</p>
+        </div>
+    </div>
+</body>
+</html>
+    `;
+};
+
 // Student welcome template (sent on acceptance/registration)
 const generateStudentWelcomeTemplate = (studentName, admissionNumber, startDate, course, courseFee, upfrontFee) => {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
@@ -1166,6 +1239,7 @@ module.exports = {
     transporter,
     generateApplicationConfirmationTemplate,
     generateStatusChangeTemplate,
+    generateApplicationAcknowledgementTemplate,
     generateStudentWelcomeTemplate,
     generatePasswordResetTemplate,
     generateAdminApplicationNotificationTemplate

@@ -115,8 +115,11 @@ const applicationSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'accepted', 'rejected'],
+    enum: ['pending', 'acknowledged', 'accepted', 'rejected'],
     default: 'pending'
+  },
+  acknowledgedAt: {
+    type: Date
   },
   adminNotes: {
     type: [
