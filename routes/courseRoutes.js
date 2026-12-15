@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireAdmin } = require('../utils/adminAuth');
 const mongoose = require('mongoose');
 const multer = require('multer');
 const asyncHandler = require('express-async-handler');
@@ -126,7 +127,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
 
 // POST /courses - Create new course
 router.post(
-  '/',
+  '/', requireAdmin,
   upload.fields([
     { name: 'coverImage', maxCount: 1 },
     { name: 'secondaryImages', maxCount: 4 }
@@ -218,7 +219,7 @@ router.post(
 
 // PUT /courses/:id - Update course
 router.put(
-  '/:id',
+  '/:id', requireAdmin,
   upload.fields([
     { name: 'coverImage', maxCount: 1 },
     { name: 'secondaryImages', maxCount: 4 }
@@ -300,7 +301,7 @@ router.put(
 );
 
 // DELETE /courses/:id - Delete course (soft delete/archive)
-router.delete('/:id', asyncHandler(async (req, res) => {
+router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
   try {
     const course = await Course.findById(req.params.id);
 
@@ -340,7 +341,7 @@ router.delete('/:id', asyncHandler(async (req, res) => {
 
 
 // PATCH /courses/:id/certification - Toggle certification availability
-router.patch('/:id/certification', asyncHandler(async (req, res) => {
+router.patch('/:id/certification', requireAdmin, asyncHandler(async (req, res) => {
   const course = await Course.findById(req.params.id);
   if (!course) {
     return res.status(404).json({ status: 'error', message: 'Course not found' });
@@ -357,7 +358,7 @@ router.patch('/:id/certification', asyncHandler(async (req, res) => {
 module.exports = router;
 
 // POST /courses/:id/assign-tutors - Atomically assign/unassign tutors for a course
-router.post('/:id/assign-tutors', asyncHandler(async (req, res) => {
+router.post('/:id/assign-tutors', requireAdmin, asyncHandler(async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 

@@ -1,6 +1,7 @@
 // Application Routes - Handle student application submissions
 const express = require('express');
 const router = express.Router();
+const { requireAdmin } = require('../utils/adminAuth');
 const Application = require('../models/Application');
 const Student = require('../models/Student');
 const mongoose = require('mongoose');
@@ -198,7 +199,7 @@ router.post('/', async (req, res) => {
  * GET /api/applications/:applicationNumber
  * Retrieve a specific application by application number
  */
-router.get('/:applicationNumber', async (req, res) => {
+router.get('/:applicationNumber', requireAdmin, async (req, res) => {
     try {
         const { applicationNumber } = req.params;
 
@@ -229,7 +230,7 @@ router.get('/:applicationNumber', async (req, res) => {
  * GET /api/applications
  * Retrieve all applications (with optional filters)
  */
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
     try {
         const { status, email, limit = 50, skip = 0 } = req.query;
 
@@ -271,7 +272,7 @@ router.get('/', async (req, res) => {
  * POST /api/applications/:applicationNumber/change-status
  * Change application status (pending | accepted | rejected) with admin note and send email
  */
-router.post('/:applicationNumber/change-status', asyncHandler(async (req, res) => {
+router.post('/:applicationNumber/change-status', requireAdmin, asyncHandler(async (req, res) => {
     const { applicationNumber } = req.params;
     const { newStatus, adminNote, adminName } = req.body;
 
@@ -315,7 +316,7 @@ router.post('/:applicationNumber/change-status', asyncHandler(async (req, res) =
  * Acknowledge receipt of an application and email the applicant next steps (e.g. deposit to pay before admission).
  * Can be repeated on an acknowledged application to resend/update the next steps.
  */
-router.post('/:applicationNumber/acknowledge', asyncHandler(async (req, res) => {
+router.post('/:applicationNumber/acknowledge', requireAdmin, asyncHandler(async (req, res) => {
     const { applicationNumber } = req.params;
     const { message, amountDue, payBy, adminName } = req.body;
 
@@ -360,7 +361,7 @@ router.post('/:applicationNumber/acknowledge', asyncHandler(async (req, res) => 
  * POST /api/applications/:applicationNumber/accept
  * Accept application: create Student, upload profile picture, hash password (phone), send welcome email, delete application
  */
-router.post('/:applicationNumber/accept', upload.single('profilePicture'), asyncHandler(async (req, res) => {
+router.post('/:applicationNumber/accept', requireAdmin, upload.single('profilePicture'), asyncHandler(async (req, res) => {
     const { applicationNumber } = req.params;
     const { admissionNumber, startDate, courseFee, upfrontFee, courseDuration, adminNote, adminName } = req.body;
 
@@ -487,7 +488,7 @@ router.post('/:applicationNumber/accept', upload.single('profilePicture'), async
  * DELETE /api/applications/:applicationNumber
  * Delete an application completely from the database
  */
-router.delete('/:applicationNumber', asyncHandler(async (req, res) => {
+router.delete('/:applicationNumber', requireAdmin, asyncHandler(async (req, res) => {
     const { applicationNumber } = req.params;
 
     const application = await Application.findOne({ applicationNumber });

@@ -1,11 +1,12 @@
 // routes/cpdRoutes.js
 const express = require('express');
 const router = express.Router();
+const { requireAdminOrSelf } = require('../utils/adminAuth');
 const User = require('../models/User');
 const Alumni = require('../models/Alumni');
 
 // Get CPD records for a user (student or alumni)
-router.get('/:userId', async (req, res) => {
+router.get('/:userId', requireAdminOrSelf('userId'), async (req, res) => {
   try {
     const { userId } = req.params;
     const { userType } = req.query;

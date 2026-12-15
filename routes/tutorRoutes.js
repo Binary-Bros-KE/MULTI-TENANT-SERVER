@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireAdmin, requireAdminOrSelf } = require('../utils/adminAuth');
 const mongoose = require('mongoose');
 const multer = require('multer');
 const asyncHandler = require('express-async-handler');
@@ -61,7 +62,7 @@ const sanitizeTutor = (tutor) => {
 };
 
 // GET /tutors - Get all tutors with optional search and pagination
-router.get('/', asyncHandler(async (req, res) => {
+router.get('/', requireAdmin, asyncHandler(async (req, res) => {
   const { search, page = 1, limit = 50, sort = 'createdAt' } = req.query;
   const skip = (parseInt(page) - 1) * parseInt(limit);
 
@@ -106,7 +107,7 @@ router.get('/', asyncHandler(async (req, res) => {
 }));
 
 // GET /tutors/:id - Get single tutor by ID
-router.get('/:id', asyncHandler(async (req, res) => {
+router.get('/:id', requireAdminOrSelf('id'), asyncHandler(async (req, res) => {
   const { id } = req.params;
 
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -136,7 +137,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
 }));
 
 // POST /tutors - Create new tutor
-router.post('/', upload.single('profilePicture'), asyncHandler(async (req, res) => {
+router.post('/', requireAdmin, upload.single('profilePicture'), asyncHandler(async (req, res) => {
   try {
     const {
       firstName,
@@ -265,7 +266,7 @@ router.post('/', upload.single('profilePicture'), asyncHandler(async (req, res) 
 }));
 
 // PUT /tutors/:id - Update tutor
-router.put('/:id', upload.single('profilePicture'), asyncHandler(async (req, res) => {
+router.put('/:id', requireAdmin, upload.single('profilePicture'), asyncHandler(async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -441,7 +442,7 @@ router.put('/:id', upload.single('profilePicture'), asyncHandler(async (req, res
 }));
 
 // DELETE /tutors/:id - Delete tutor
-router.delete('/:id', asyncHandler(async (req, res) => {
+router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -484,7 +485,7 @@ router.delete('/:id', asyncHandler(async (req, res) => {
 }));
 
 // GET /tutors/:id/students - Get all students assigned to a tutor
-router.get('/:id/students', asyncHandler(async (req, res) => {
+router.get('/:id/students', requireAdminOrSelf('id'), asyncHandler(async (req, res) => {
   try {
     const { id } = req.params;
 

@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
+const { requireAdmin } = require('../utils/adminAuth');
 const Tutor = require('../models/Tutor');
 const mongoose = require('mongoose');
 
 // GET /finance/tutors - Get all tutors with settlement data
-router.get('/tutors', async (req, res) => {
+router.get('/tutors', requireAdmin, async (req, res) => {
     try {
         const tutors = await Tutor.find({})
             .select('firstName lastName email phone profilePicture myStudents certifiedStudents')
@@ -58,7 +59,7 @@ router.get('/tutors', async (req, res) => {
 });
 
 // POST /finance/process-payment - Process payment to tutor
-router.post('/process-payment', async (req, res) => {
+router.post('/process-payment', requireAdmin, async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
     

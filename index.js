@@ -275,80 +275,8 @@ app.get('/', (req, res) => {
   });
 });
 
-// Admin Authentication Route
-app.post('/api/admin/auth', (req, res) => {
-  try {
-    const { username, password } = req.body;
-    
-    // Get credentials from environment variables
-    const ADMIN_USERS = process.env.ZOEZI_ADMIN_USERS || "";
-    const ADMIN_PASSWORDS = process.env.ZOEZI_ADMIN_PASSWORDS || "";
-    
-    if (!ADMIN_USERS || !ADMIN_PASSWORDS) {
-      return res.status(500).json({
-        status: 'error',
-        message: 'Admin authentication not configured'
-      });
-    }
-
-    if (!username || !password) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Username and password are required'
-      });
-    }
-
-    // Parse comma-separated lists from .env
-    const validUsers = ADMIN_USERS.split(',').map(u => u.trim());
-    const validPasswords = ADMIN_PASSWORDS.split(',').map(p => p.trim());
-    
-    // Check if username exists and get its index
-    const userIndex = validUsers.indexOf(username);
-    
-    if (userIndex === -1 || password !== validPasswords[userIndex]) {
-      return res.status(401).json({
-        status: 'error',
-        message: 'Invalid username or password'
-      });
-    }
-
-    const expiryTime = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
-    const expiryDate = new Date(Date.now() + expiryTime);
-
-    res.status(200).json({
-      status: 'success',
-      message: 'Authentication successful',
-      data: {
-        authenticated: true,
-        username: username,
-        expiresAt: expiryDate.toISOString()
-      }
-    });
-  } catch (error) {
-    console.error('Admin auth error:', error);
-    res.status(500).json({
-      status: 'error',
-      message: 'Authentication failed'
-    });
-  }
-});
-
-// Admin authentication check endpoint
-app.get('/api/admin/check-auth', (req, res) => {
-  try {
-    // This endpoint just confirms the server is running and admin auth is available
-    res.status(200).json({
-      status: 'success',
-      message: 'Admin auth service available',
-      requiresAuth: true
-    });
-  } catch (error) {
-    res.status(500).json({
-      status: 'error',
-      message: 'Auth service unavailable'
-    });
-  }
-});
+// Admin authentication (/api/admin/auth, /api/admin/me, /api/admin/check-auth)
+app.use('/api/admin', require('./routes/adminAuthRoutes'));
 
 // 404 Handler
 app.use((req, res) => {

@@ -1,5 +1,6 @@
 const express = require('express')
 const router = express.Router()
+const { requireAdminOrUserType, requireAdmin } = require('../utils/adminAuth')
 const mongoose = require('mongoose')
 const jwt = require('jsonwebtoken')
 const Curriculum = require('../models/Curriculum')
@@ -65,7 +66,7 @@ router.get('/:id', async (req, res) => {
 })
 
 // POST /curriculums - create curriculum for a course
-router.post('/', async (req, res) => {
+router.post('/', requireAdminOrUserType('tutor'), async (req, res) => {
   try {
     const { courseId } = req.body
     
@@ -95,7 +96,7 @@ router.post('/', async (req, res) => {
 })
 
 // DELETE /curriculums/:id - delete curriculum
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdminOrUserType('tutor'), async (req, res) => {
   try {
     const curriculum = await Curriculum.findById(req.params.id)
     if (!curriculum) return res.status(404).json({ status: 'error', message: 'Curriculum not found' })
@@ -109,7 +110,7 @@ router.delete('/:id', async (req, res) => {
 })
 
 // POST /curriculums/:id/items - add item to curriculum
-router.post('/:id/items', async (req, res) => {
+router.post('/:id/items', requireAdminOrUserType('tutor'), async (req, res) => {
   try {
     const { type, name, description, attachments } = req.body // Changed from attachmentUrl, attachmentType
     const curriculum = await Curriculum.findById(req.params.id)
@@ -144,7 +145,7 @@ router.post('/:id/items', async (req, res) => {
 })
 
 // PUT /curriculums/:id/items/:itemId - update item
-router.put('/:id/items/:itemId', async (req, res) => {
+router.put('/:id/items/:itemId', requireAdminOrUserType('tutor'), async (req, res) => {
   try {
     const { type, name, description, attachments } = req.body // Changed from attachmentUrl, attachmentType
     const curriculum = await Curriculum.findById(req.params.id)
@@ -172,7 +173,7 @@ router.put('/:id/items/:itemId', async (req, res) => {
 })
 
 // DELETE /curriculums/:id/items/:itemId - delete item
-router.delete('/:id/items/:itemId', async (req, res) => {
+router.delete('/:id/items/:itemId', requireAdminOrUserType('tutor'), async (req, res) => {
   try {
     const curriculum = await Curriculum.findById(req.params.id)
     
@@ -192,7 +193,7 @@ router.delete('/:id/items/:itemId', async (req, res) => {
 })
 
 // POST /curriculums/:id/reorder - reorder items by positions
-router.post('/:id/reorder', async (req, res) => {
+router.post('/:id/reorder', requireAdminOrUserType('tutor'), async (req, res) => {
   try {
     const { itemOrder } = req.body // array of item IDs in new order
     const curriculum = await Curriculum.findById(req.params.id)
@@ -221,7 +222,7 @@ router.post('/:id/reorder', async (req, res) => {
 })
 
 // POST /curriculums/migrate/remove-tutor-id - remove tutorId from all curriculums
-router.post('/migrate/remove-tutor-id', async (req, res) => {
+router.post('/migrate/remove-tutor-id', requireAdmin, async (req, res) => {
   try {
     // Find all curriculums with tutorId field
     const result = await Curriculum.updateMany(

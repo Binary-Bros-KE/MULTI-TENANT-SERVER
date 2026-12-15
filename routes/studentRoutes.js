@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireAdmin, requireAdminOrSelf } = require('../utils/adminAuth');
 const Student = require('../models/Student');
 const Alumni = require('../models/Alumni');
 const mongoose = require('mongoose');
@@ -20,7 +21,7 @@ const uploadToCloudinary = (fileBuffer, folder = 'students_profile_pictures') =>
 };
 
 // GET /students - list students with optional pagination and search
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
   try {
     const { limit = 50, skip = 0, search } = req.query;
     const q = {};
@@ -44,7 +45,7 @@ router.get('/', async (req, res) => {
 });
 
 // PUT /students/:studentId/update-upfront-fee - Update student upfrontFee (paid amount)
-router.put('/:studentId/update-upfront-fee', async (req, res) => {
+router.put('/:studentId/update-upfront-fee', requireAdmin, async (req, res) => {
   try {
     const { studentId } = req.params;
     const { upfrontFee } = req.body;
@@ -77,7 +78,7 @@ router.put('/:studentId/update-upfront-fee', async (req, res) => {
 });
 
 // PUT /students/:studentId/update-exam-grades - Update exam grades for a student
-router.put('/:studentId/update-exam-grades', async (req, res) => {
+router.put('/:studentId/update-exam-grades', requireAdmin, async (req, res) => {
   try {
     const { studentId } = req.params;
     const { examGrades } = req.body; // Array of { examIndex, score }
@@ -109,7 +110,7 @@ router.put('/:studentId/update-exam-grades', async (req, res) => {
 });
 
 // POST /students/:studentId/graduate - Graduate a student (transfer to Alumni, delete from Students)
-router.post('/:studentId/graduate', async (req, res) => {
+router.post('/:studentId/graduate', requireAdmin, async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
@@ -203,7 +204,7 @@ router.post('/:studentId/graduate', async (req, res) => {
 });
 
 // PUT /students/:studentId/update - Update student information by section
-router.put('/:studentId/update', upload.single('file'), async (req, res) => {
+router.put('/:studentId/update', requireAdmin, upload.single('file'), async (req, res) => {
   try {
     const { studentId } = req.params;
     const { section, data } = req.body;
@@ -313,7 +314,7 @@ router.put('/:studentId/update', upload.single('file'), async (req, res) => {
 });
 
 // GET /students/dashboard/stats - Get comprehensive dashboard statistics
-router.get('/dashboard/stats', async (req, res) => {
+router.get('/dashboard/stats', requireAdmin, async (req, res) => {
   try {
     const Application = require('../models/Application');
 
@@ -780,7 +781,7 @@ router.get('/public/autocomplete', async (req, res) => {
 });
 
 // PUT /students/:studentId/public-profile - Update student's public profile info (verified, practiceStatus, currentLocation, etc.)
-router.put('/:studentId/public-profile', async (req, res) => {
+router.put('/:studentId/public-profile', requireAdminOrSelf('studentId'), async (req, res) => {
   try {
     const { studentId } = req.params;
     const { practiceStatus, currentLocation, practicingSince, isPublicProfileEnabled } = req.body;
@@ -836,7 +837,7 @@ router.put('/:studentId/public-profile', async (req, res) => {
 // In your studentRoutes.js or similar
 
 // Record payment (both manual and M-PESA)
-router.post('/:id/record-payment', async (req, res) => {
+router.post('/:id/record-payment', requireAdmin, async (req, res) => {
     try {
         const studentId = req.params.id;
         const { 
@@ -914,7 +915,7 @@ router.post('/:id/record-payment', async (req, res) => {
 });
 
 // Get payment history
-router.get('/:id/payment-history', async (req, res) => {
+router.get('/:id/payment-history', requireAdmin, async (req, res) => {
     try {
         const studentId = req.params.id;
         const student = await Student.findById(studentId)

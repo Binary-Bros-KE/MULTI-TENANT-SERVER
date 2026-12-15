@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireAdmin } = require('../utils/adminAuth');
 const mongoose = require('mongoose');
 const multer = require('multer');
 const bcrypt = require('bcrypt');
@@ -26,7 +27,7 @@ const uploadToCloudinary = (fileBuffer, folder = 'students_profile_pictures') =>
 };
 
 // POST /api/admissions - manual student creation
-router.post('/', upload.single('profilePicture'), asyncHandler(async (req, res) => {
+router.post('/', requireAdmin, upload.single('profilePicture'), asyncHandler(async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 

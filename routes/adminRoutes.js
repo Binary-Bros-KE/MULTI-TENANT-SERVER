@@ -1,5 +1,6 @@
 const express = require('express')
 const router = express.Router()
+const { requireAdmin } = require('../utils/adminAuth')
 const mongoose = require('mongoose')
 const User = require('../models/User')
 const Alumni = require('../models/Alumni') // Add Alumni import
@@ -7,7 +8,7 @@ const Course = require('../models/Course')
 const Tutor = require('../models/Tutor')
 
 // GET /admin/assignments - returns courses with enrolledStudents and tutors (UPDATED)
-router.get('/assignments', async (req, res) => {
+router.get('/assignments', requireAdmin, async (req, res) => {
   try {
     const courses = await Course.find({}).select('name enrolledStudents').lean()
     const tutors = await Tutor.find({}).select('firstName lastName email phone myStudents').lean()
@@ -66,7 +67,7 @@ router.get('/assignments', async (req, res) => {
 })
 
 // POST /admin/assign - assign a student to a tutor (UPDATED)
-router.post('/assign', async (req, res) => {
+router.post('/assign', requireAdmin, async (req, res) => {
   const session = await mongoose.startSession()
   session.startTransaction()
   try {
@@ -161,7 +162,7 @@ router.post('/assign', async (req, res) => {
 })
 
 // POST /admin/cancel - cancel a student's enrollment/assignment with admin note (UPDATED)
-router.post('/cancel', async (req, res) => {
+router.post('/cancel', requireAdmin, async (req, res) => {
   const session = await mongoose.startSession()
   session.startTransaction()
   try {

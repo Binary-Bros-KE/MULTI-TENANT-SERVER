@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireAdmin, requireAdminOrSelf } = require('../utils/adminAuth');
 const Alumni = require('../models/Alumni');
 const multer = require('multer');
 const bcrypt = require('bcrypt');
@@ -66,7 +67,7 @@ router.post('/login', async (req, res) => {
 });
 
 // GET /alumni/list - list alumni with pagination, search, and alphabetical sorting by first name
-router.get('/list', async (req, res) => {
+router.get('/list', requireAdmin, async (req, res) => {
   try {
     const { limit = 50, skip = 0, search } = req.query;
     const q = {};
@@ -113,7 +114,7 @@ router.get('/list', async (req, res) => {
 });
 
 // PUT /alumni/:alumniId/update - Update alumni information by section
-router.put('/:alumniId/update', upload.single('file'), async (req, res) => {
+router.put('/:alumniId/update', requireAdminOrSelf('alumniId'), upload.single('file'), async (req, res) => {
   try {
     const { alumniId } = req.params;
     const { section, data } = req.body;
@@ -238,7 +239,7 @@ router.put('/:alumniId/update', upload.single('file'), async (req, res) => {
 });
 
 // PUT /alumni/:alumniId/verify - Verify alumni information
-router.put('/:alumniId/verify', async (req, res) => {
+router.put('/:alumniId/verify', requireAdmin, async (req, res) => {
   try {
     const { alumniId } = req.params;
     
@@ -268,7 +269,7 @@ router.put('/:alumniId/verify', async (req, res) => {
 });
 
 // PUT /alumni/:alumniId/public-profile - Update alumni's public profile info
-router.put('/:alumniId/public-profile', async (req, res) => {
+router.put('/:alumniId/public-profile', requireAdminOrSelf('alumniId'), async (req, res) => {
   try {
     const { alumniId } = req.params;
     const { practiceStatus, currentLocation, practicingSince, isPublicProfileEnabled } = req.body;
@@ -619,7 +620,7 @@ router.post('/reset-password', async (req, res) => {
 });
 
 // GET /alumni/:alumniId/subscription-history - Get subscription payment history
-router.get('/:alumniId/subscription-history', async (req, res) => {
+router.get('/:alumniId/subscription-history', requireAdminOrSelf('alumniId'), async (req, res) => {
   try {
     const { alumniId } = req.params;
 
@@ -654,7 +655,7 @@ router.get('/:alumniId/subscription-history', async (req, res) => {
 });
 
 // POST /alumni/:alumniId/subscription-payment - Record subscription payment after successful M-Pesa payment
-router.post('/:alumniId/subscription-payment', async (req, res) => {
+router.post('/:alumniId/subscription-payment', requireAdminOrSelf('alumniId'), async (req, res) => {
   try {
     const { alumniId } = req.params;
     const { year, amount, transactionId, numberOfYears } = req.body;
@@ -735,7 +736,7 @@ router.post('/:alumniId/subscription-payment', async (req, res) => {
 });
 
 // GET /alumni/:alumniId/cpd-history - Get CPD exam history
-router.get('/:alumniId/cpd-history', async (req, res) => {
+router.get('/:alumniId/cpd-history', requireAdminOrSelf('alumniId'), async (req, res) => {
   try {
     const { alumniId } = req.params;
 
@@ -767,7 +768,7 @@ router.get('/:alumniId/cpd-history', async (req, res) => {
 });
 
 // GET /alumni/admin/subscription-stats/:year - Get subscription statistics for a specific year
-router.get('/admin/subscription-stats/:year', async (req, res) => {
+router.get('/admin/subscription-stats/:year', requireAdmin, async (req, res) => {
   try {
     const { year } = req.params;
     const yearNum = parseInt(year);
@@ -862,7 +863,7 @@ router.get('/admin/subscription-stats/:year', async (req, res) => {
 });
 
 // PUT /alumni/:alumniId/admin/subscription-payment - Admin update subscription payment
-router.put('/:alumniId/admin/subscription-payment', async (req, res) => {
+router.put('/:alumniId/admin/subscription-payment', requireAdmin, async (req, res) => {
   try {
     const { alumniId } = req.params;
     const { year, amount, paymentMethod, transactionId } = req.body;
@@ -938,7 +939,7 @@ router.put('/:alumniId/admin/subscription-payment', async (req, res) => {
 });
 
 // GET /alumni/admin/search-alumni - Search alumni for subscription updates
-router.get('/admin/search-alumni', async (req, res) => {
+router.get('/admin/search-alumni', requireAdmin, async (req, res) => {
   try {
     const { query } = req.query;
 
@@ -977,7 +978,7 @@ router.get('/admin/search-alumni', async (req, res) => {
 });
 
 // DELETE /alumni/:id - Delete alumni by ID
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
 

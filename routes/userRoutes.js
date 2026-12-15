@@ -1,5 +1,6 @@
 const express = require('express')
 const router = express.Router()
+const { requireAdmin, requireAdminOrUserType } = require('../utils/adminAuth')
 const mongoose = require('mongoose')
 const jwt = require('jsonwebtoken')
 const User = require('../models/User')
@@ -241,7 +242,7 @@ router.get('/profile', verifyToken, async (req, res) => {
 })
 
 // GET /users/admin/list - Get all e-learning users with detailed information (ADMIN ONLY)
-router.get('/admin/list', async (req, res) => {
+router.get('/admin/list', requireAdmin, async (req, res) => {
   try {
     const { page = 1, limit = 50, search = '', status = '' } = req.query;
     const skip = (parseInt(page) - 1) * parseInt(limit);
@@ -407,7 +408,7 @@ router.get('/admin/list', async (req, res) => {
 });
 
 // GET /users/admin/:id - Get detailed information for a specific user (ADMIN ONLY)
-router.get('/admin/:id', async (req, res) => {
+router.get('/admin/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     
@@ -1470,7 +1471,7 @@ router.post('/discussions/:discussionId/messages', verifyToken, async (req, res)
 })
 
 // PUT /users/:id/curriculum/item-status - mark curriculum item as complete
-router.put('/:id/curriculum/item-status', async (req, res) => {
+router.put('/:id/curriculum/item-status', requireAdminOrUserType('tutor'), async (req, res) => {
   try {
     const { courseId, itemId, status } = req.body
 
