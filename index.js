@@ -276,6 +276,7 @@ app.get('/', (req, res) => {
 });
 
 // Admin authentication (/api/admin/auth, /api/admin/me, /api/admin/check-auth)
+app.use('/api/admin/users', require('./routes/adminUserRoutes'));
 app.use('/api/admin', require('./routes/adminAuthRoutes'));
 
 // 404 Handler

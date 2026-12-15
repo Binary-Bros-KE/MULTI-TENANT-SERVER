@@ -10,6 +10,15 @@ const getAdminSecret = () => process.env.ZOEZI_ADMIN_JWT_SECRET;
 // Lets the server ship before the admin panel starts sending tokens.
 const isEnforcing = () => process.env.ZOEZI_ADMIN_AUTH_ENFORCE === 'true';
 
+// Legacy credentials from ZOEZI_ADMIN_USERS / ZOEZI_ADMIN_PASSWORDS (comma-separated, matched by position)
+const getEnvAdmins = () => {
+  const users = (process.env.ZOEZI_ADMIN_USERS || '').split(',').map(u => u.trim());
+  const passwords = (process.env.ZOEZI_ADMIN_PASSWORDS || '').split(',').map(p => p.trim());
+  return users
+    .map((username, i) => ({ username, password: passwords[i] }))
+    .filter(a => a.username);
+};
+
 const signAdminToken = (admin) => jwt.sign(
   { sub: admin._id.toString(), username: admin.username, tv: admin.tokenVersion, type: 'admin' },
   getAdminSecret(),
@@ -95,13 +104,30 @@ const requireAdminOrUserType = (...types) => guard((user) => types.includes(user
 // Admin, or the user whose id is in req.params[param]
 const requireAdminOrSelf = (param) => guard((user, req) => user.id === String(req.params[param]));
 
+// Admin only, enforced even while ZOEZI_ADMIN_AUTH_ENFORCE is off (used for managing admin accounts)
+const requireAdminStrict = async (req, res, next) => {
+  try {
+    const admin = await resolveAdmin(getBearerToken(req));
+    if (!admin) {
+      return res.status(401).json({ status: 'error', message: 'Admin authentication required' });
+    }
+    req.admin = admin;
+    next();
+  } catch (err) {
+    console.error('[admin-auth] guard error:', err);
+    return res.status(500).json({ status: 'error', message: 'Authentication check failed' });
+  }
+};
+
 module.exports = {
   ADMIN_TOKEN_TTL_SECONDS,
   getAdminSecret,
+  getEnvAdmins,
   signAdminToken,
   getBearerToken,
   resolveAdmin,
   requireAdmin,
   requireAdminOrUserType,
-  requireAdminOrSelf
+  requireAdminOrSelf,
+  requireAdminStrict
 };

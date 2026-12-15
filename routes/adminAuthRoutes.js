@@ -6,6 +6,7 @@ const AdminUser = require('../models/AdminUser');
 const {
   ADMIN_TOKEN_TTL_SECONDS,
   getAdminSecret,
+  getEnvAdmins,
   signAdminToken,
   getBearerToken,
   resolveAdmin
@@ -23,13 +24,7 @@ const invalidCredentials = (res) => res.status(401).json({
   message: 'Invalid username or password'
 });
 
-// Legacy credentials from ZOEZI_ADMIN_USERS / ZOEZI_ADMIN_PASSWORDS (comma-separated, matched by position)
-const findEnvPassword = (username) => {
-  const users = (process.env.ZOEZI_ADMIN_USERS || '').split(',').map(u => u.trim());
-  const passwords = (process.env.ZOEZI_ADMIN_PASSWORDS || '').split(',').map(p => p.trim());
-  const index = users.indexOf(username);
-  return index === -1 || !users[index] ? null : passwords[index];
-};
+const findEnvPassword = (username) => getEnvAdmins().find(a => a.username === username)?.password || null;
 
 // Creates the DB account for an admin that so far only exists in the env file
 const migrateEnvAdmin = async (username, password) => {
