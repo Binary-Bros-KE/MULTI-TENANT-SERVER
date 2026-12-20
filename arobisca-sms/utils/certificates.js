@@ -5,7 +5,7 @@ const { PDFDocument, StandardFonts, degrees, rgb } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 const QRCode = require('qrcode');
 const { coverageAge, setCoverage } = require('./certificateCoverage');
-const { publicSiteUrl, registryUploadDir } = require('./registry');
+const { registryUploadDir, verifySiteUrl } = require('./registry');
 
 const ASSETS = path.join(__dirname, '..', 'assets', 'certificates');
 const TEMPLATE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png' };
@@ -101,7 +101,7 @@ const fieldValues = (credential, profile) => {
   const exams = (credential.exams || []).filter(exam => exam.date || exam.result);
   const lastExamDate = exams.map(exam => exam.date).filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0];
   const results = [...new Set(exams.map(exam => exam.result).filter(Boolean))];
-  const verifyUrl = `${publicSiteUrl()}/verify/${credential.credentialId}`;
+  const verifyUrl = `${verifySiteUrl()}/verify/${credential.credentialId}`;
   return {
     fullName: [profile.firstName, profile.lastName].filter(Boolean).join(' '),
     firstName: profile.firstName || '',
@@ -122,8 +122,8 @@ const fieldValues = (credential, profile) => {
 
 const sampleValues = () => ({
   ...Object.fromEntries(Object.entries(PLACEHOLDERS).map(([key, { sample }]) => [key, sample])),
-  verifyUrl: `${publicSiteUrl().replace(/^https?:\/\//, '')}/verify/ARB-2026-SAMPLE`,
-  qrUrl: `${publicSiteUrl()}/verify/ARB-2026-SAMPLE`
+  verifyUrl: `${verifySiteUrl().replace(/^https?:\/\//, '')}/verify/ARB-2026-SAMPLE`,
+  qrUrl: `${verifySiteUrl()}/verify/ARB-2026-SAMPLE`
 });
 
 // A line whose placeholders are all empty (e.g. "Awarded on {awardedOn}" before the

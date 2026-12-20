@@ -38,6 +38,9 @@ const registryUploadDir = () => path.resolve(
 );
 
 const publicSiteUrl = () => (process.env.AROBISCA_SMS_PUBLIC_URL || 'https://arobiscatrainingsms.com').replace(/\/$/, '');
+// Where certificate QR codes and verify links point: Arobisca's own website has the
+// verification page (/verify/:credentialId); the SMS site is the fallback.
+const verifySiteUrl = () => (process.env.AROBISCA_SMS_VERIFY_URL || publicSiteUrl()).replace(/\/$/, '');
 
 // ---- What the public may see. Contact details never leave through these. ----
 
@@ -53,7 +56,7 @@ const publicCredential = (credential) => ({
   verifiedAt: credential.verifiedAt,
   // Certificates are generated from the design covering the qualification, once verified.
   hasCertificate: credential.status === 'verified' && templateCovers(credential.qualification),
-  verifyUrl: `${publicSiteUrl()}/verify/${credential.credentialId}`
+  verifyUrl: `${verifySiteUrl()}/verify/${credential.credentialId}`
 });
 
 // Contact details are included only on the full profile page (withContact) and only
@@ -340,6 +343,7 @@ module.exports = {
   publicCredential,
   publicProfile,
   publicSiteUrl,
+  verifySiteUrl,
   qualificationName,
   rateLimit,
   realValue,
