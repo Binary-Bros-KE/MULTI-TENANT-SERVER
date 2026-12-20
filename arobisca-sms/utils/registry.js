@@ -177,6 +177,14 @@ const examDateFor = (record) => record.recordOrigin === 'masterlist'
   ? examDateFromCohort(record.importSource)
   : (record.graduationDate ? new Date(record.graduationDate) : undefined);
 
+// Nationality is free text in school records and sometimes holds an email or a number;
+// only something that reads like a country name is shown publicly as the country.
+const countryFrom = (nationality) => {
+  const value = realValue(nationality);
+  if (!value || /kenya/i.test(value) || !/^[A-Za-z][A-Za-z .'-]{1,39}$/.test(value)) return 'Kenya';
+  return value;
+};
+
 const nameKey = (record) => `${record.firstName} ${record.lastName}`.toLowerCase().replace(/\s+/g, ' ').trim();
 const nameParts = (record) => new Set(nameKey(record).split(' ').filter(part => part.length > 1));
 
@@ -266,7 +274,7 @@ const syncFromAlumni = async ({ Alumni, AlumniProfile, Credential, dryRun = fals
         nationalId: realValue(latest.nationalId) || undefined,
         email: person.email || undefined,
         phoneNumber: person.phone || undefined,
-        location: { country: latest.nationality && !/kenya/i.test(latest.nationality) && realValue(latest.nationality) ? latest.nationality : 'Kenya' },
+        location: { country: countryFrom(latest.nationality) },
         employment: employer ? { employer, updatedAt: new Date() } : undefined
       });
       summary.profilesCreated += 1;
