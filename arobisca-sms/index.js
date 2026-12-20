@@ -45,6 +45,7 @@ mountRoute('/applications', './routes/applications');
 mountRoute('/inquiries', './routes/inquiries');
 mountRoute('/groups', './routes/groupExams');
 mountRoute('/newsletter', './routes/newsletter');
+mountRoute('/registry', './routes/registry');
 
 router.get('/', (req, res) => {
   res.json({

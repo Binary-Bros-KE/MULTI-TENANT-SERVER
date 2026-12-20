@@ -52,4 +52,15 @@ const getArobiscaSmsDB = () => {
   return arobiscaSmsConnection;
 };
 
-module.exports = { connectArobiscaSmsDB, getArobiscaSmsDB };
+// The alumni registry runs in "demo" mode (fictional alumni in a separate
+// database) or "live" mode (real records in the Arobisca database).
+const getRegistryMode = () => (process.env.AROBISCA_SMS_REGISTRY_MODE || 'demo').toLowerCase() === 'live' ? 'live' : 'demo';
+
+const getRegistryDB = () => {
+  const connection = getArobiscaSmsDB();
+  if (getRegistryMode() === 'live') return connection;
+  const dbName = (process.env.AROBISCA_SMS_REGISTRY_DEMO_DB_NAME || `${process.env.AROBISCA_SMS_DB_NAME || 'arobisca'}_registry_demo`).toLowerCase();
+  return connection.useDb(dbName, { useCache: true });
+};
+
+module.exports = { connectArobiscaSmsDB, getArobiscaSmsDB, getRegistryDB, getRegistryMode };

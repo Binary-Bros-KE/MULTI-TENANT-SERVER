@@ -10,6 +10,12 @@ const Group = require('../models/group');
 const Exam = require('../models/exam');
 const multer = require('multer');
 const Alumni = require('../models/alumni');
+const { syncGraduates } = require('../utils/registryGraduates');
+const { issueStudentCertificate } = require('../utils/registryStudents');
+const protect = require('../middleware/auth');
+// Results changed: issue (or withdraw) the certificate. Never fails the results save itself.
+const refreshCertificate = (student) => issueStudentCertificate(student)
+  .catch(error => console.error(`Certificate update failed for ${student.admissionNumber}: ${error.message}`));
 const Receipt = require('../models/receipt');
 const { deleteFromCloudinary, uploadBufferToCloudinary } = require('../../utils/cloudinaryTenant');
 const { sendAdmissionLetterShareEmail } = require('../utils/emailService');
@@ -462,6 +468,7 @@ router.post('/:admissionNumber/submit-exam', asyncHandler(async (req, res) => {
     }
 
     await student.save();
+    await refreshCertificate(student);
 
     res.json({
       success: true,
@@ -719,6 +726,51 @@ router.post('/admission-letter/:admissionNumber/share/email', asyncHandler(async
 }));
 
 // Get student by admission number
+// A student's own certificate. Signed-in student only: until graduation it is not on the
+// public site, so this (not the public verify page) is where they view and download it.
+const findSignedInStudent = async (req, res) => {
+  const student = await Student.findOne({ admissionNumber: decodeURIComponent(req.params.admissionNumber) });
+  if (!student || req.user?.role !== 'student' || String(student._id) !== String(req.user.id)) {
+    res.status(404).json({ success: false, message: "Student not found" });
+    return null;
+  }
+  return student;
+};
+
+router.get('/:admissionNumber/certificate', protect, asyncHandler(async (req, res) => {
+  const student = await findSignedInStudent(req, res);
+  if (!student) return;
+  const credential = await issueStudentCertificate(student);
+  if (!credential || credential.status !== 'verified') return res.json({ success: true, data: null });
+  const CertificateTemplate = require('../models/certificateTemplate');
+  const { refreshCoverage } = require('../utils/certificates');
+  const { publicCredential } = require('../utils/registry');
+  await refreshCoverage(CertificateTemplate);
+  res.json({ success: true, data: publicCredential(credential) });
+}));
+
+router.get('/:admissionNumber/certificate/pdf', protect, asyncHandler(async (req, res) => {
+  const student = await findSignedInStudent(req, res);
+  if (!student) return;
+  const Credential = require('../models/credential');
+  const AlumniProfile = require('../models/alumniProfile');
+  const { renderCredentialCertificate } = require('../utils/certificates');
+  const credential = await Credential.findOne({ sourceStudentId: student._id, status: 'verified' }).lean();
+  const profile = credential && await AlumniProfile.findById(credential.profile).lean();
+  const pdf = profile && await renderCredentialCertificate({ credential, profile }).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!pdf) return res.status(404).json({ success: false, message: "Your certificate is not available yet." });
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `${req.query.download ? 'attachment' : 'inline'}; filename="${credential.credentialId}.pdf"`,
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.send(Buffer.from(pdf));
+}));
+
 router.get('/:admissionNumber', asyncHandler(async (req, res) => {
   try {
     const admissionNumber = decodeURIComponent(req.params.admissionNumber); // Decode it
@@ -1074,6 +1126,7 @@ router.put("/:studentId/grades", async (req, res) => {
 
     // Save student
     await student.save()
+    await refreshCertificate(student)
 
     res.json({ success: true, message: "Grades updated successfully" })
   } catch (error) {
@@ -1199,6 +1252,7 @@ router.put('/:studentId/examResponses/:responseId/mark', asyncHandler(async (req
 
     // Save student
     await student.save();
+    await refreshCertificate(student);
 
     res.json({ success: true, message: 'Marks saved and student exam score updated', data: response });
   } catch (error) {
@@ -1301,6 +1355,10 @@ router.post('/:studentId/graduate', asyncHandler(async (req, res) => {
 
     await session.commitTransaction();
     session.endSession();
+
+    // Publish the graduate in the alumni registry. Graduation already succeeded, so a
+    // failure here is only logged; the registry's catch-up adds them later.
+    await syncGraduates({ force: true }).catch(error => console.error(`Alumni registry update failed: ${error.message}`));
 
     res.json({
       success: true,

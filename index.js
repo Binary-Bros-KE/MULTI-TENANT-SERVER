@@ -21,6 +21,9 @@ process.on('uncaughtException', (error) => {
 
 // Initialize app
 const app = express();
+// nginx proxies from localhost: use the client address it forwards, so per-client
+// rate limits (e.g. the Arobisca alumni registry) see real visitors, not 127.0.0.1.
+app.set('trust proxy', 'loopback');
 const server = http.createServer(app);
 const PORT = process.env.PORT || 5000;
 const HOST = '0.0.0.0';
