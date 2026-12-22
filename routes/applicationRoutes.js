@@ -29,12 +29,36 @@ const uploadToCloudinary = (fileBuffer, folder = 'students_profile_pictures') =>
     });
 };
 
+// Spam bots fill in the Apply form with made-up addresses; every confirmation email they trigger goes to a
+// stranger and pushes the school's real mail towards spam. Allow a few applications per visitor per hour.
+const APPLY_LIMIT = 5;
+const APPLY_WINDOW_MS = 60 * 60 * 1000;
+const recentApplies = new Map(); // ip -> timestamps of recent submissions
+const tooManyApplies = (ip) => {
+    const now = Date.now();
+    const recent = (recentApplies.get(ip) || []).filter(t => now - t < APPLY_WINDOW_MS);
+    if (recent.length >= APPLY_LIMIT) return true;
+    recent.push(now);
+    recentApplies.set(ip, recent);
+    if (recentApplies.size > 10000) recentApplies.clear(); // bound memory if flooded from many addresses
+    return false;
+};
+
 /**
  * POST /api/applications
  * Create a new application and send confirmation email
  */
 router.post('/', async (req, res) => {
     try {
+        // "website" is a hidden field people never see; only bots fill it in. Answer as if it worked so they move on.
+        if (req.body.website) {
+            console.warn(`[applications] honeypot caught a bot submission from ${req.ip}`);
+            return res.status(201).json({ status: 'success', message: 'Application submitted successfully. Confirmation email sent.' });
+        }
+        if (tooManyApplies(req.ip)) {
+            return res.status(429).json({ status: 'error', message: 'Too many applications from your connection. Please try again later or call us on +254 746 139 413.' });
+        }
+
         const {
             firstName,
             lastName,

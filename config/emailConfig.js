@@ -17,6 +17,33 @@ const transporter = nodemailer.createTransport({
     }
 });
 
+// Where applicants' replies go. The school has no business mailbox yet; set ZOEZI_REPLY_TO once it does.
+const ZOEZI_REPLY_TO = process.env.ZOEZI_REPLY_TO || 'nairobizoeziinstitute@gmail.com';
+
+// Plain-text copy of an HTML email. HTML-only mail is a spam signal, and some clients show only the text part.
+const htmlToText = (html) => html
+    .replace(/<(head|style|script)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<a\s[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => `${label} (${href})`)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|tr|table)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .split('\n').map(line => line.replace(/[ \t]+/g, ' ').trim()).join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+// Applies to every Zoezi email: a sender name instead of a bare Gmail address, a reply-to the school reads,
+// and a plain-text part, so the routes calling sendMail don't each have to remember these.
+transporter.use('compile', (mail, done) => {
+    const data = mail.data;
+    if (typeof data.from === 'string' && data.from && !data.from.includes('<')) {
+        data.from = { name: 'Nairobi Zoezi School', address: data.from };
+    }
+    if (!data.replyTo) data.replyTo = ZOEZI_REPLY_TO;
+    if (typeof data.html === 'string' && !data.text) data.text = htmlToText(data.html);
+    done();
+});
+
 // Application confirmation email template
 const generateApplicationConfirmationTemplate = (applicantName, applicationNumber) => {
   return `
@@ -288,7 +315,7 @@ const generateApplicationConfirmationTemplate = (applicantName, applicationNumbe
         <div class="footer">
             <p class="footer-text">NAIROBI ZOEZI SCHOOL</p>
             <p class="footer-text">Excellence in Sports & Fitness Education</p>
-            <p class="contact">Contact us: admissions@nairobi-zoezi.com | +254 746 139 413</p>
+            <p class="contact">Contact us: nairobizoeziinstitute@gmail.com | +254 746 139 413</p>
             <p class="footer-text" style="margin-top: 15px;">
                 &copy; 2024 Nairobi Zoezi School. All rights reserved.
             </p>
@@ -378,7 +405,7 @@ const generateApplicationAcknowledgementTemplate = (applicantName, applicationNu
 
         <div style="text-align: center; padding: 30px; background: #1a1a1a; border-radius: 20px 20px 0 0;">
             <p style="font-size: 14px; color: rgba(255, 255, 255, 0.7); margin: 0 0 10px;">NAIROBI ZOEZI SCHOOL</p>
-            <p style="font-size: 14px; color: rgba(255, 255, 255, 0.7); margin: 0;">Contact us: admissions@nairobi-zoezi.com | +254 746 139 413</p>
+            <p style="font-size: 14px; color: rgba(255, 255, 255, 0.7); margin: 0;">Contact us: nairobizoeziinstitute@gmail.com | +254 746 139 413</p>
         </div>
     </div>
 </body>
@@ -727,7 +754,7 @@ const generateStudentWelcomeTemplate = (studentName, admissionNumber, startDate,
         <div class="footer">
             <p class="footer-text">NAIROBI ZOEZI SCHOOL</p>
             <p class="footer-text">Excellence in Sports & Fitness Education</p>
-            <p class="contact">Contact us: admissions@nairobi-zoezi.com | +254 746 139 413</p>
+            <p class="contact">Contact us: nairobizoeziinstitute@gmail.com | +254 746 139 413</p>
             <p class="footer-text" style="margin-top: 15px;">
                 &copy; 2024 Nairobi Zoezi School. All rights reserved.
             </p>
@@ -970,7 +997,7 @@ const generatePasswordResetTemplate = (firstName, resetCode) => {
         <div class="footer">
             <p class="footer-text">NAIROBI ZOEZI</p>
             <p class="footer-text">Alumni & Professional Portal</p>
-            <p class="contact">Contact us: support@nairobi-zoezi.com | +254 746 139 413</p>
+            <p class="contact">Contact us: nairobizoeziinstitute@gmail.com | +254 746 139 413</p>
             <p class="footer-text" style="margin-top: 15px;">
                 &copy; 2025 Nairobi Zoezi Institute. All rights reserved.
             </p>
@@ -1224,7 +1251,7 @@ const generateAdminApplicationNotificationTemplate = (applicantName, application
         <div class="footer">
             <p class="footer-text">NAIROBI ZOEZI SCHOOL</p>
             <p class="footer-text">Excellence in Sports & Fitness Education</p>
-            <p class="contact">Contact us: admissions@nairobi-zoezi.com | +254 746 139 413</p>
+            <p class="contact">Contact us: nairobizoeziinstitute@gmail.com | +254 746 139 413</p>
             <p class="footer-text" style="margin-top: 15px;">
                 &copy; 2024 Nairobi Zoezi School. All rights reserved.
             </p>
