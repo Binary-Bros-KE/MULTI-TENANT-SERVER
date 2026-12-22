@@ -20,6 +20,7 @@ const studentSchema = new mongoose.Schema({
   qualification: { type: String, trim: true },
   course: { type: String, trim: true },
   trainingMode: { type: String, trim: true },
+  branch: { type: String, enum: ['Nairobi', 'Kisumu', 'Mombasa'] }, // campus the student enrolled at
   preferredIntake: { type: String, trim: true },
   preferredStartDate: { type: String, trim: true },
   startDate: { type: Date },

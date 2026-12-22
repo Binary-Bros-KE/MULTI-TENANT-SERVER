@@ -23,6 +23,7 @@ const alumniSchema = new mongoose.Schema({
   // course details 
   course: { type: String, trim: true },
   trainingMode: { type: String, trim: true },
+  branch: { type: String, enum: ['Nairobi', 'Kisumu', 'Mombasa'] }, // carried over from Student on graduation
   preferredIntake: { type: String, trim: true },
   preferredStartDate: { type: String, trim: true },
   startDate: { type: Date },

@@ -23,12 +23,15 @@ const uploadToCloudinary = (fileBuffer, folder = 'students_profile_pictures') =>
 // GET /students - list students with optional pagination and search
 router.get('/', requireAdmin, async (req, res) => {
   try {
-    const { limit = 50, skip = 0, search } = req.query;
+    const { limit = 50, skip = 0, search, branch } = req.query;
     const q = {};
     if (search) {
       const re = new RegExp(search, 'i');
       q.$or = [{ firstName: re }, { lastName: re }, { email: re }, { phone: re }];
     }
+    // branch=none finds students admitted before branches existed, so admins can fill them in
+    if (branch === 'none') q.branch = { $in: [null, ''] };
+    else if (branch) q.branch = branch;
 
     const total = await Student.countDocuments(q);
     const students = await Student.find(q)
@@ -159,6 +162,7 @@ router.post('/:studentId/graduate', requireAdmin, async (req, res) => {
       qualification: student.qualification,
       course: student.course,
       trainingMode: student.trainingMode,
+      branch: student.branch,
       preferredIntake: student.preferredIntake,
       preferredStartDate: student.preferredStartDate,
       startDate: student.startDate,
@@ -273,6 +277,7 @@ router.put('/:studentId/update', requireAdmin, upload.single('file'), async (req
           qualification: data.qualification,
           course: data.course,
           trainingMode: data.trainingMode,
+          branch: data.branch || undefined,
           courseDuration: data.courseDuration
         };
         break;
@@ -375,6 +380,17 @@ router.get('/dashboard/stats', requireAdmin, async (req, res) => {
       }
     ]);
 
+    // Branch breakdown
+    const branchStats = await Student.aggregate([
+      {
+        $group: {
+          _id: '$branch',
+          count: { $sum: 1 }
+        }
+      },
+      { $sort: { count: -1 } }
+    ]);
+
     // Alumni statistics
     const Alumni = require('../models/Alumni');
     const totalAlumni = await Alumni.countDocuments();
@@ -401,6 +417,7 @@ router.get('/dashboard/stats', requireAdmin, async (req, res) => {
           feeCompletionPercent,
           byGender: genderStats,
           byTrainingMode: trainingModeStats,
+          byBranch: branchStats,
           byCourse: courseStats
         },
         alumni: {

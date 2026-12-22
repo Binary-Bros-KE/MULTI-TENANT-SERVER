@@ -50,6 +50,7 @@ router.post('/', async (req, res) => {
             howHeardAbout,
             otherSource,
             trainingMode,
+            branch,
             preferredStartDate,
             kcseGrade,
             feePayer,
@@ -65,6 +66,12 @@ router.post('/', async (req, res) => {
             return res.status(400).json({
                 status: 'error',
                 message: 'Missing required fields'
+            });
+        }
+        if (!['Nairobi', 'Kisumu', 'Mombasa'].includes(branch)) {
+            return res.status(400).json({
+                status: 'error',
+                message: 'Please choose a branch: Nairobi, Kisumu or Mombasa'
             });
         }
 
@@ -89,6 +96,7 @@ router.post('/', async (req, res) => {
             howHeardAbout,
             otherSource: otherSource?.trim(),
             trainingMode,
+            branch,
             preferredStartDate,
             kcseGrade,
             feePayer,
@@ -413,6 +421,7 @@ router.post('/:applicationNumber/accept', requireAdmin, upload.single('profilePi
             qualification: application.qualification,
             course: application.course,
             trainingMode: application.trainingMode,
+            branch: application.branch,
             preferredIntake: application.preferredIntake,
             preferredStartDate: application.preferredStartDate,
             startDate: startDate ? new Date(startDate) : application.preferredStartDate ? new Date(application.preferredStartDate) : undefined,

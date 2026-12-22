@@ -70,6 +70,11 @@ const applicationSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  // Not required in the schema: applications from before branches existed have none. New ones are checked in the route.
+  branch: {
+    type: String,
+    enum: ['Nairobi', 'Kisumu', 'Mombasa']
+  },
   preferredStartDate: {
     type: String,
     required: true

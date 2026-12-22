@@ -38,7 +38,7 @@ router.post('/', requireAdmin, upload.single('profilePicture'), asyncHandler(asy
       // Admission info
       admissionNumber,
       // Education info
-      qualification, course, trainingMode, preferredIntake, preferredStartDate, startDate, kcseGrade,
+      qualification, course, trainingMode, branch, preferredIntake, preferredStartDate, startDate, kcseGrade,
       // Course specific
       courseDuration,
       // Application history
@@ -111,6 +111,7 @@ router.post('/', requireAdmin, upload.single('profilePicture'), asyncHandler(asy
       qualification,
       course,
       trainingMode,
+      branch: branch || undefined,
       preferredIntake,
       preferredStartDate,
       startDate: startDate ? new Date(startDate) : undefined,
