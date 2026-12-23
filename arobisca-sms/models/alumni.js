@@ -34,6 +34,9 @@ const AlumniSchema = new mongoose.Schema({
   graduationDate: { type: Date, default: Date.now },
   isCertificateReady: Boolean,
   tutorName: String,
+  // Kept from the student record at graduation (registry profile and certificates).
+  profileImage: String,
+  profilePicPublicId: String,
 }, { timestamps: true });
 
 module.exports = arobiscaSmsModel('Alumni', AlumniSchema);

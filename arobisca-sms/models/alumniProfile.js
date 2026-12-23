@@ -21,6 +21,12 @@ const AlumniProfileSchema = new mongoose.Schema({
     county: { type: String, trim: true },
     country: { type: String, trim: true, default: 'Kenya' }
   },
+  // Profile photo carried over from the student record (printed on certificates
+  // whose design has a photo box).
+  photo: {
+    url: String,
+    publicId: String
+  },
   employment: {
     employer: { type: String, trim: true },
     jobTitle: { type: String, trim: true },

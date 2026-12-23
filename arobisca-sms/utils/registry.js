@@ -286,6 +286,8 @@ const syncFromAlumni = async ({ Alumni, AlumniProfile, Credential, dryRun = fals
     }
     // Graduated: a profile created while they were a student now joins the directory.
     profile.enrolled = false;
+    const withPhoto = [...person.records].reverse().find(record => record.profileImage);
+    if (withPhoto && profile.photo?.url !== withPhoto.profileImage) profile.photo = { url: withPhoto.profileImage, publicId: withPhoto.profilePicPublicId };
     for (const record of person.records) {
       if (record.admissionNumber && !profile.admissionNumbers.includes(record.admissionNumber)) profile.admissionNumbers.push(record.admissionNumber);
       if (!profile.sourceAlumniIds.some(id => String(id) === String(record._id))) profile.sourceAlumniIds.push(record._id);

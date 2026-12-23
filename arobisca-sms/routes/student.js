@@ -1312,16 +1312,8 @@ router.post('/:studentId/graduate', asyncHandler(async (req, res) => {
       }
     }
 
-    // Delete profile image from Cloudinary if it exists
-    if (student.profilePicPublicId) {
-      try {
-        await deleteFromCloudinary('AROBISCA_SMS', student.profilePicPublicId);
-        console.log(`Cloudinary image deleted for student: ${student.admissionNumber}`);
-      } catch (cloudinaryError) {
-        console.error("Error deleting Cloudinary image:", cloudinaryError);
-        // Continue with graduation even if image deletion fails
-      }
-    }
+    // The profile photo is kept: it moves to the alumni record and appears on the
+    // graduate's registry profile and on certificates whose design has a photo box.
 
     // Create alumni record with selected fields
     const alumniData = {
@@ -1343,7 +1335,9 @@ router.post('/:studentId/graduate', asyncHandler(async (req, res) => {
       exams: student.exams,
       graduationDate: new Date(),
       isCertificateReady: student.isCertificateReady,
-      tutorName: student.tutorName
+      tutorName: student.tutorName,
+      profileImage: student.profileImage,
+      profilePicPublicId: student.profilePicPublicId
     };
 
     // Create new alumni record

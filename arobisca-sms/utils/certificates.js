@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { PDFDocument, StandardFonts, degrees, rgb } = require('pdf-lib');
+const { PDFDocument, StandardFonts, clip, degrees, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 const QRCode = require('qrcode');
 const { coverageAge, setCoverage } = require('./certificateCoverage');
@@ -23,6 +23,8 @@ const PLACEHOLDERS = {
   awardedOn: { label: 'Awarded on', sample: '18 April 2026' },
   credentialId: { label: 'Credential ID', sample: 'ARB-2026-SAMPLE' },
   admissionNumber: { label: 'Admission number', sample: 'ARB/2026/0123' },
+  nationalId: { label: 'ID number', sample: '30515330' },
+  awardedOnNumeric: { label: 'Award date (dd/mm/yyyy)', sample: '18/04/2026' },
   verifyUrl: { label: 'Verify link', sample: 'arobiscatrainingsms.com/verify/ARB-2026-SAMPLE' }
 };
 
@@ -33,7 +35,9 @@ const FONTS = {
   'helvetica': { label: 'Sans', standard: StandardFonts.Helvetica },
   'helvetica-bold': { label: 'Sans bold', standard: StandardFonts.HelveticaBold },
   'courier': { label: 'Monospace', standard: StandardFonts.Courier },
-  'script': { label: 'Script (Great Vibes)', file: 'GreatVibes-Regular.ttf', wordGap: 0.22 }
+  'script': { label: 'Script (Great Vibes)', file: 'GreatVibes-Regular.ttf', wordGap: 0.22 },
+  // Free stand-in for Gotham Bold, which Canva-made certificates commonly use.
+  'montserrat-bold': { label: 'Montserrat bold (Gotham style)', file: 'Montserrat-Bold.ttf' }
 };
 
 // Layout for the bundled sample design (assets/certificates/arobisca-sample-background.jpg).
@@ -80,6 +84,16 @@ const readLayout = (body = {}) => {
       align: ['left', 'center', 'right'].includes(field.align) ? field.align : 'center'
     })).filter(field => field.text.trim());
   }
+  if (body.photo) {
+    // Centre point (fractions of the page) and size (% of the page width).
+    layout.photo = {
+      enabled: body.photo.enabled === true,
+      x: clamp(body.photo.x, 0, 1, 0.8),
+      y: clamp(body.photo.y, 0, 1, 0.2),
+      width: clamp(body.photo.width, 3, 40, 15),
+      height: clamp(body.photo.height, 3, 40, 18)
+    };
+  }
   if (body.qr) {
     layout.qr = {
       enabled: body.qr.enabled !== false,
@@ -96,6 +110,15 @@ const readLayout = (body = {}) => {
 const longDate = (value) => value
   ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Nairobi' })
   : '';
+
+// dd/mm/yyyy, as printed on many Kenyan certificates.
+const numericDate = (value) => value
+  ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Nairobi' })
+  : '';
+const nationalIdOf = (profile) => {
+  const value = String(profile.nationalId || '').trim();
+  return /^[-–—]*$|^n\/?a$/i.test(value) ? '' : value;
+};
 
 const fieldValues = (credential, profile) => {
   const exams = (credential.exams || []).filter(exam => exam.date || exam.result);
@@ -115,25 +138,31 @@ const fieldValues = (credential, profile) => {
     awardedOn: longDate(credential.awardedOn || credential.completedOn),
     credentialId: credential.credentialId || '',
     admissionNumber: credential.admissionNumber || '',
+    nationalId: nationalIdOf(profile),
+    awardedOnNumeric: numericDate(credential.awardedOn || credential.completedOn),
     verifyUrl: verifyUrl.replace(/^https?:\/\//, ''),
-    qrUrl: verifyUrl
+    qrUrl: verifyUrl,
+    photoUrl: profile.photo?.url || ''
   };
 };
 
 const sampleValues = () => ({
   ...Object.fromEntries(Object.entries(PLACEHOLDERS).map(([key, { sample }]) => [key, sample])),
   verifyUrl: `${verifySiteUrl().replace(/^https?:\/\//, '')}/verify/ARB-2026-SAMPLE`,
+  photoSample: true,
   qrUrl: `${verifySiteUrl()}/verify/ARB-2026-SAMPLE`
 });
 
 // A line whose placeholders are all empty (e.g. "Awarded on {awardedOn}" before the
-// award date is set) is left off rather than printed half-filled.
+// award date is set) is left off rather than printed half-filled. "{fullName|upper}"
+// prints the value in capitals.
 const fillText = (text, values) => {
   let missing = false;
-  const filled = text.replace(/\{(\w+)\}/g, (match, key) => {
+  const filled = text.replace(/\{(\w+)(\|upper)?\}/g, (match, key, upper) => {
     if (!(key in PLACEHOLDERS)) return match;
     if (!values[key]) missing = true;
-    return values[key] || '';
+    const value = values[key] || '';
+    return upper ? value.toUpperCase() : value;
   });
   return missing ? '' : filled.trim();
 };
@@ -167,15 +196,15 @@ const removeBackground = async (storedName) => {
 
 const readBackground = (template) => fs.readFile(backgroundPath(template.background.storedName));
 
-let scriptFontBytes;
+const fontFiles = {};
 const loadFont = async (doc, key, cache) => {
   if (!cache[key]) {
     const font = FONTS[key] || FONTS.times;
     if (font.file) {
-      scriptFontBytes ||= await fs.readFile(path.join(ASSETS, font.file));
+      fontFiles[font.file] ||= await fs.readFile(path.join(ASSETS, font.file));
       // pdf-lib places glyphs by plain advance width, so the font's ligatures and
       // contextual forms would print as overlapping or gapped letters; turn them off.
-      cache[key] = await doc.embedFont(scriptFontBytes, {
+      cache[key] = await doc.embedFont(fontFiles[font.file], {
         subset: true,
         features: { liga: false, clig: false, dlig: false, calt: false, kern: false }
       });
@@ -203,6 +232,55 @@ const hexColor = (hex) => {
 };
 
 // ---- Rendering ---------------------------------------------------------------
+
+// Profile photos live on Cloudinary; ask for a JPG already cropped to the box (faces kept
+// in frame) so it embeds cleanly. Other hosts are fetched as they are.
+const photoUrlFor = (url, pixelWidth, pixelHeight) => (/res\.cloudinary\.com\/.+\/upload\//.test(url)
+  ? url.replace('/upload/', `/upload/c_fill,g_face,w_${pixelWidth},h_${pixelHeight},f_jpg,q_85/`)
+  : url);
+
+const photoCache = new Map();
+const fetchPhoto = async (url) => {
+  if (photoCache.has(url)) return photoCache.get(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error(`photo ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (photoCache.size > 50) photoCache.delete(photoCache.keys().next().value);
+  photoCache.set(url, bytes);
+  return bytes;
+};
+
+// The student's photo in the design's photo box; previews show a placeholder. A photo
+// that can't be fetched is left out rather than failing the certificate.
+const drawPhoto = async (doc, page, box, values, { width, height }) => {
+  const w = (box.width / 100) * width;
+  const h = (box.height / 100) * width;
+  const x = box.x * width - w / 2;
+  const y = height - box.y * height - h / 2;
+  if (values.photoSample) {
+    page.drawRectangle({ x, y, width: w, height: h, color: rgb(0.86, 0.88, 0.91) });
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const size = Math.min(w, h) / 7;
+    const label = 'PHOTO';
+    page.drawText(label, { x: x + (w - font.widthOfTextAtSize(label, size)) / 2, y: y + h / 2 - size / 3, size, font, color: rgb(0.45, 0.49, 0.55) });
+    return;
+  }
+  if (!values.photoUrl) return;
+  try {
+    const bytes = await fetchPhoto(photoUrlFor(values.photoUrl, Math.round(w * 4), Math.round(h * 4)));
+    const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+    const image = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    // Cover the box, keeping the photo's proportions (centred crop).
+    const scale = Math.max(w / image.width, h / image.height);
+    const drawW = image.width * scale;
+    const drawH = image.height * scale;
+    page.pushOperators(pushGraphicsState(), rectangle(x, y, w, h), clip(), endPath());
+    page.drawImage(image, { x: x + (w - drawW) / 2, y: y + (h - drawH) / 2, width: drawW, height: drawH });
+    page.pushOperators(popGraphicsState());
+  } catch (error) {
+    console.error(`Certificate photo skipped: ${error.message}`);
+  }
+};
 
 // Returns PDF bytes. The page keeps the background's proportions with its longer side
 // at A4 length (842pt), so field sizes given as % of width print the same everywhere.
@@ -240,6 +318,8 @@ const renderCertificate = async ({ template, layout = template, background, valu
       x += font.widthOfTextAtSize(word, size) + font.widthOfTextAtSize(' ', size) + extraGap * size;
     }
   }
+
+  if (layout.photo?.enabled) await drawPhoto(doc, page, layout.photo, values, { width, height });
 
   if (layout.qr?.enabled && values.qrUrl) {
     const qrPng = await QRCode.toBuffer(values.qrUrl, { type: 'png', margin: 1, width: 600, errorCorrectionLevel: 'M' });

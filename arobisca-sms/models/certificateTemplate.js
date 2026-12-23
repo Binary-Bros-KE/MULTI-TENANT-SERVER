@@ -33,6 +33,14 @@ const CertificateTemplateSchema = new mongoose.Schema({
     color: String,
     align: { type: String, enum: ['left', 'center', 'right'], default: 'center' }
   }],
+  // Box for the student's profile photo, when the design has one.
+  photo: {
+    enabled: { type: Boolean, default: false },
+    x: Number,
+    y: Number,
+    width: Number,
+    height: Number
+  },
   qr: {
     enabled: { type: Boolean, default: true },
     x: Number,

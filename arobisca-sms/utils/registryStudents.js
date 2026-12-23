@@ -31,6 +31,7 @@ const findOrCreateProfile = async (AlumniProfile, student) => {
     });
   }
   if (!profile.admissionNumbers.includes(student.admissionNumber)) profile.admissionNumbers.push(student.admissionNumber);
+  if (student.profileImage && profile.photo?.url !== student.profileImage) profile.photo = { url: student.profileImage, publicId: student.profilePicPublicId };
   await profile.save();
   return profile;
 };
@@ -59,6 +60,11 @@ const issueStudentCertificate = async (student) => {
     exams: student.exams.map(exam => ({ name: exam.name, result: 'Pass' }))
   };
   if (credential) {
+    // Keep the profile photo current (students can change theirs before graduating).
+    if (student.profileImage) {
+      await AlumniProfile.updateOne({ _id: credential.profile, 'photo.url': { $ne: student.profileImage } },
+        { $set: { photo: { url: student.profileImage, publicId: student.profilePicPublicId } } });
+    }
     credential.set(details);
     // Withdrawn only because results dipped below the pass mark: reinstate it.
     if (credential.status === 'revoked' && credential.revokedReason === RESULTS_AMENDED) {
@@ -100,7 +106,7 @@ const issueForAllStudents = () => {
   if (Date.now() - lastSweep < CATCH_UP_INTERVAL) return Promise.resolve(null);
   sweeping = (async () => {
     const Student = require('../models/student');
-    const students = await Student.find().select('firstName lastName gender nationalId email phoneNumber admissionNumber courseName exams');
+    const students = await Student.find().select('firstName lastName gender nationalId email phoneNumber admissionNumber courseName exams profileImage profilePicPublicId');
     for (const student of students) await issueStudentCertificate(student);
     lastSweep = Date.now();
   })().finally(() => { sweeping = null; });
