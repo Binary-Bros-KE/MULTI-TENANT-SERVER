@@ -304,12 +304,10 @@ router.get('/certificate-designs/:id/background', searchLimit, asyncHandler(asyn
   }
 }));
 
-// Every certificate is drawn from the certificate design that covers its qualification.
-router.get('/verify/:credentialId/certificate', verifyLimit, asyncHandler(async (req, res) => {
-  const credential = await findCertificate(req.params.credentialId, { status: 'verified' });
-  if (!credential) return fail(res, 404, 'No verified certificate matches this admission number.');
-  return sendGeneratedCertificate(res, credential, { disposition: req.query.download ? 'attachment' : 'inline', publicOnly: true });
-}));
+// Certificate files go only to their holder: alumni through /account below, students
+// through their dashboard. The public sees the certificate drawn from its preview data.
+router.get('/verify/:credentialId/certificate', verifyLimit, (req, res) => fail(res, 403,
+  'Certificates can only be downloaded by their holder. Sign in to the alumni portal to download yours.'));
 
 // =====================================================================
 // ALUMNI ACCOUNT: claim with a one-time code, sign in, edit own details
@@ -374,6 +372,15 @@ router.get('/account/me', requireAlumni, asyncHandler(async (req, res) => {
   if (!profile) return fail(res, 404, 'Alumni profile not found.');
   const credentials = await Credential.find({ profile: profile._id, status: { $ne: 'revoked' } }).sort({ completedOn: -1 }).lean();
   res.json({ success: true, data: ownProfile(profile, credentials), mode: getRegistryMode() });
+}));
+
+// The signed-in alumnus's own certificate (drawn from the design covering the qualification).
+router.get('/account/credentials/:credentialId/certificate', requireAlumni, asyncHandler(async (req, res) => {
+  const credential = isObjectId(req.user.id) && await Credential.findOne({
+    credentialId: String(req.params.credentialId).trim().toUpperCase(), profile: req.user.id, status: 'verified'
+  }).lean();
+  if (!credential) return fail(res, 404, 'No verified certificate of yours matches this ID.');
+  return sendGeneratedCertificate(res, credential, { disposition: req.query.download ? 'attachment' : 'inline' });
 }));
 
 router.put('/account/me', requireAlumni, asyncHandler(async (req, res) => {
