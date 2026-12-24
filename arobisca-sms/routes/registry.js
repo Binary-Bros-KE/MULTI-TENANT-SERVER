@@ -256,18 +256,28 @@ router.get('/profiles/:profileNumber', searchLimit, asyncHandler(async (req, res
   res.json({ success: true, data, mode: getRegistryMode() });
 }));
 
+// A certificate is looked up by the admission number printed on it, or by its credential ID
+// (used in QR codes and older links). Each admission is one course, so one certificate.
+const findCertificate = async (reference, filter = {}) => {
+  const value = String(reference || '').trim();
+  if (!value) return null;
+  return await Credential.findOne({ ...filter, credentialId: value.toUpperCase() }).lean()
+    || await Credential.findOne({ ...filter, admissionNumber: new RegExp(`^${escapeRegex(value)}$`, 'i') }).sort({ status: -1, updatedAt: -1 }).lean();
+};
+const NOT_FOUND = 'No Arobisca certificate matches this admission number. Check it and try again.';
+
 router.get('/verify/:credentialId', verifyLimit, asyncHandler(async (req, res) => {
-  const credential = await Credential.findOne({ credentialId: String(req.params.credentialId).trim().toUpperCase() }).lean();
-  if (!credential) return fail(res, 404, 'No Arobisca credential matches this ID. Check the ID and try again.');
+  const credential = await findCertificate(req.params.credentialId);
+  if (!credential) return fail(res, 404, NOT_FOUND);
   const profile = await AlumniProfile.findById(credential.profile).lean();
   // Current students are not on the public registry until they graduate.
-  if (!profile || profile.enrolled) return fail(res, 404, 'No Arobisca credential matches this ID. Check the ID and try again.');
+  if (!profile || profile.enrolled) return fail(res, 404, NOT_FOUND);
   // Holder name and qualification are shown even for unlisted alumni: verifying a
   // certificate someone presented is the purpose of the registry.
   res.json({
     success: true,
     data: {
-      credential: { ...publicCredential(credential), preview: (await previewsFor([{ credential, profile }])).get(credential.credentialId) },
+      credential: { ...publicCredential(credential), admissionNumber: credential.admissionNumber, preview: (await previewsFor([{ credential, profile }])).get(credential.credentialId) },
       holder: {
         firstName: profile.firstName,
         lastName: profile.lastName,
@@ -296,8 +306,8 @@ router.get('/certificate-designs/:id/background', searchLimit, asyncHandler(asyn
 
 // Every certificate is drawn from the certificate design that covers its qualification.
 router.get('/verify/:credentialId/certificate', verifyLimit, asyncHandler(async (req, res) => {
-  const credential = await Credential.findOne({ credentialId: String(req.params.credentialId).trim().toUpperCase(), status: 'verified' }).lean();
-  if (!credential) return fail(res, 404, 'No verified credential matches this ID.');
+  const credential = await findCertificate(req.params.credentialId, { status: 'verified' });
+  if (!credential) return fail(res, 404, 'No verified certificate matches this admission number.');
   return sendGeneratedCertificate(res, credential, { disposition: req.query.download ? 'attachment' : 'inline', publicOnly: true });
 }));
 
