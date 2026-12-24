@@ -90,6 +90,23 @@ const sendGeneratedCertificate = async (res, credential, { disposition = 'inline
   return res.send(Buffer.from(pdf));
 };
 
+// Certificate previews for verified credentials of graduates (one design lookup per
+// qualification per request).
+const previewsFor = async (pairs) => {
+  const designs = new Map();
+  const previews = new Map();
+  for (const { credential, profile } of pairs) {
+    if (!profile || profile.enrolled || credential.status !== 'verified') continue;
+    if (!designs.has(credential.qualification)) designs.set(credential.qualification, await certificates.findTemplateFor(CertificateTemplate, credential.qualification));
+    const design = designs.get(credential.qualification);
+    if (design) previews.set(credential.credentialId, certificates.previewLayout(design, certificates.fieldValues(credential, profile)));
+  }
+  return previews;
+};
+const attachPreviews = (publicCredentials, previews) => {
+  for (const item of publicCredentials) if (previews.has(item.credentialId)) item.preview = previews.get(item.credentialId);
+};
+
 const readCredentialInput = (body) => {
   const exams = Array.isArray(body.exams) ? body.exams.slice(0, 10).map(exam => ({
     name: clean(exam?.name, 80),
@@ -217,9 +234,14 @@ router.get('/search', searchLimit, asyncHandler(async (req, res) => {
     byProfile.set(key, [...(byProfile.get(key) || []), credential]);
   }
 
+  const data = profiles.map(profile => publicProfile(profile, byProfile.get(String(profile._id)) || []));
+  const profileById = new Map(profiles.map(profile => [String(profile._id), profile]));
+  attachPreviews(data.flatMap(person => person.qualifications),
+    await previewsFor(credentials.map(credential => ({ credential, profile: profileById.get(String(credential.profile)) }))));
+
   res.json({
     success: true,
-    data: profiles.map(profile => publicProfile(profile, byProfile.get(String(profile._id)) || [])),
+    data,
     pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
     mode: getRegistryMode()
   });
@@ -229,7 +251,9 @@ router.get('/profiles/:profileNumber', searchLimit, asyncHandler(async (req, res
   const profile = await AlumniProfile.findOne({ profileNumber: String(req.params.profileNumber).toUpperCase(), 'visibility.listed': { $ne: false }, enrolled: { $ne: true } }).lean();
   const credentials = profile ? await Credential.find({ profile: profile._id, status: 'verified' }).sort({ completedOn: -1 }).lean() : [];
   if (!profile || credentials.length === 0) return fail(res, 404, 'This alumni profile is not available.');
-  res.json({ success: true, data: publicProfile(profile, credentials, { withContact: true }), mode: getRegistryMode() });
+  const data = publicProfile(profile, credentials, { withContact: true });
+  attachPreviews(data.qualifications, await previewsFor(credentials.map(credential => ({ credential, profile }))));
+  res.json({ success: true, data, mode: getRegistryMode() });
 }));
 
 router.get('/verify/:credentialId', verifyLimit, asyncHandler(async (req, res) => {
@@ -243,7 +267,7 @@ router.get('/verify/:credentialId', verifyLimit, asyncHandler(async (req, res) =
   res.json({
     success: true,
     data: {
-      credential: publicCredential(credential),
+      credential: { ...publicCredential(credential), preview: (await previewsFor([{ credential, profile }])).get(credential.credentialId) },
       holder: {
         firstName: profile.firstName,
         lastName: profile.lastName,
@@ -253,6 +277,21 @@ router.get('/verify/:credentialId', verifyLimit, asyncHandler(async (req, res) =
     },
     mode: getRegistryMode()
   });
+}));
+
+// A design's background image, for drawing certificate previews. The URL carries the
+// image's hash, so it can be cached for good.
+router.get('/certificate-designs/:id/background', searchLimit, asyncHandler(async (req, res) => {
+  const design = isObjectId(req.params.id) ? await CertificateTemplate.findOne({ _id: req.params.id, active: true }).lean() : null;
+  if (!design) return fail(res, 404, 'Certificate design not found.');
+  try {
+    const data = await certificates.readBackground(design);
+    res.set({ 'Content-Type': design.background.mimeType, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+    return res.send(data);
+  } catch (error) {
+    if (error.code === 'ENOENT') return fail(res, 404, 'The certificate design file is missing.');
+    throw error;
+  }
 }));
 
 // Every certificate is drawn from the certificate design that covers its qualification.

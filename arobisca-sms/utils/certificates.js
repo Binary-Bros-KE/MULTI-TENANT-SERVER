@@ -194,7 +194,16 @@ const removeBackground = async (storedName) => {
   if (storedName) await fs.rm(backgroundPath(storedName), { force: true });
 };
 
-const readBackground = (template) => fs.readFile(backgroundPath(template.background.storedName));
+// Design images are read once and kept (a handful of designs, a few hundred KB each).
+const backgroundCache = new Map();
+const readBackground = async (template) => {
+  const key = template.background.storedName;
+  if (!backgroundCache.has(key)) {
+    if (backgroundCache.size > 30) backgroundCache.delete(backgroundCache.keys().next().value);
+    backgroundCache.set(key, await fs.readFile(backgroundPath(key)));
+  }
+  return backgroundCache.get(key);
+};
 
 const fontFiles = {};
 const loadFont = async (doc, key, cache) => {
@@ -381,22 +390,50 @@ const createSampleTemplate = async (CertificateTemplate, { updatedBy, isDefault 
 // The PDF for one credential, drawn from the design covering its qualification (or the
 // given one). Returns null when no design covers it; a missing design file throws ENOENT.
 // Anything not verified is stamped so it can never pass for the real certificate.
+// Rendered PDFs are kept for repeat requests. The key changes whenever the credential,
+// the profile or the design changes, so a stale certificate is never served.
+const pdfCache = new Map();
 const renderCredentialCertificate = async ({ credential, profile, template }) => {
   const CertificateTemplate = require('../models/certificateTemplate');
   const design = template || await findTemplateFor(CertificateTemplate, credential.qualification);
   if (!design) return null;
+  const stamp = (doc) => new Date(doc.updatedAt || 0).getTime();
+  // An unsaved layout being previewed in the editor is never cached.
+  const key = template ? null : [credential.credentialId, credential.status, stamp(credential), stamp(profile), String(design._id), stamp(design)].join('|');
+  if (key && pdfCache.has(key)) return pdfCache.get(key);
   const watermark = credential.status === 'verified' ? null : credential.status === 'revoked' ? 'REVOKED' : 'PREVIEW - NOT VERIFIED';
-  return renderCertificate({
+  const pdf = await renderCertificate({
     template: design,
     background: await readBackground(design),
     values: fieldValues(credential, profile),
     watermark,
     title: `${credential.qualification} - ${profile.firstName} ${profile.lastName}`
   });
+  if (key) {
+    if (pdfCache.size > 60) pdfCache.delete(pdfCache.keys().next().value);
+    pdfCache.set(key, pdf);
+  }
+  return pdf;
 };
+
+// The certificate as data: design image plus the filled-in lines, positioned as on the PDF.
+// Public pages draw this instantly in HTML and only fetch the PDF when it is opened.
+const previewLayout = (design, values) => ({
+  design: String(design._id),
+  version: String(design.background.sha256 || '').slice(0, 12),
+  width: design.background.width,
+  height: design.background.height,
+  lines: (design.fields || [])
+    .map(field => ({ text: fillText(field.text, values), x: field.x, y: field.y, size: field.size, maxWidth: field.maxWidth, font: field.font, color: field.color, align: field.align }))
+    .filter(line => line.text),
+  photo: design.photo?.enabled && values.photoUrl
+    ? { x: design.photo.x, y: design.photo.y, width: design.photo.width, height: design.photo.height, url: values.photoUrl }
+    : null,
+  qr: design.qr?.enabled && values.qrUrl ? { x: design.qr.x, y: design.qr.y, size: design.qr.size, url: values.qrUrl } : null
+});
 
 module.exports = {
   FONTS, PLACEHOLDERS, STARTER_LAYOUT, TEMPLATE_TYPES,
   createSampleTemplate, fieldValues, findTemplateFor, readBackground, readLayout, refreshCoverage,
-  removeBackground, renderCertificate, renderCredentialCertificate, sampleValues, saveBackground
+  previewLayout, removeBackground, renderCertificate, renderCredentialCertificate, sampleValues, saveBackground
 };
